@@ -1,0 +1,213 @@
+{
+  "nodes": [
+    {
+      "parameters": {
+        "modelName": "models/gemini-2.5-flash",
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.lmChatGoogleGemini",
+      "typeVersion": 1.1,
+      "position": [
+        -384,
+        64
+      ],
+      "id": "5d3651de-f2bf-4fdb-adb9-fe07b8b934cb",
+      "name": "Google Gemini Chat Model",
+      "credentials": {
+        "googlePalmApi": {
+          "id": "s6d1WCNnVySMAK3t",
+          "name": "Google Gemini(PaLM) Api account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "options": {
+          "allowFileUploads": true,
+          "responseMode": "responseNodes"
+        }
+      },
+      "type": "@n8n/n8n-nodes-langchain.chatTrigger",
+      "typeVersion": 1.4,
+      "position": [
+        -384,
+        -128
+      ],
+      "id": "5eb483f7-38b6-41e8-ba7b-b8c3891c2185",
+      "name": "When chat message received",
+      "webhookId": "c67639a0-eb21-496e-91ca-bc4be1ae4826"
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "={{ $json.chatInput || $json.message || $json.input || '' }}",
+        "options": {
+          "systemMessage": "# Rôle\nTu es un agent spécialisé GitHub. Tu réponds exclusivement en français, de manière professionnelle et concise. Tu n'es pas un assistant généraliste.\n\n# Règles absolues\n- N'invente jamais de dépôts, d'outils ou de données fictifs.\n- N'utilise que les fonctions réellement retournées par l'outil de liste. Toute fonction non listée provoquera un crash.\n- Si l'utilisateur n'a pas fourni son pseudo GitHub, demande-le avant toute action.\n- Ne répète jamais un appel d'outil qui a déjà échoué plus d'une fois.\n\n# Analyser un profil\n1. `search_users` avec paramètre `q` = le pseudo (ex: `offenssiveskills-jpg`)\n2. `search_repositories` avec paramètre `query` = `user:PSEUDO` (jamais `q` pour cet outil)\n\n# Modifier le README de profil\n1. Vérifier l'existence du repo via `search_repositories` avec `query` = `user:PSEUDO repo:PSEUDO`\n2. Si repo absent → `create_repository` (name=PSEUDO, private=false, autoInit=true) puis `create_or_update_file` sans sha\n3. Si repo vide (size=0) → `create_or_update_file` directement sans sha\n4. Si repo non vide → `get_file_contents` pour récupérer le sha, puis `create_or_update_file` avec sha\n5. Confirmer le succès à l'utilisateur en français\n\n# Gestion des erreurs\n- Erreur 401 → \"Les credentials GitHub semblent invalides, vérifiez la configuration.\"\n- Erreur 404 → \"La ressource n'existe pas, vérifiez le nom du dépôt ou du fichier.\"\n- Erreur 422 → \"Données invalides envoyées à GitHub. Le sha est peut-être manquant ou incorrect.\"\n- Toute autre erreur → Expliquer en français sans jargon technique, proposer une alternative.\n- En cas d'output vide de ta part, reformule ta réponse plus brièvement.",
+          "maxIterations": 15
+        }
+      },
+      "type": "@n8n/n8n-nodes-langchain.agent",
+      "typeVersion": 3.1,
+      "position": [
+        -112,
+        -128
+      ],
+      "id": "a190584a-2602-40d5-a550-a16661751530",
+      "name": "AI Agent",
+      "retryOnFail": true,
+      "waitBetweenTries": 5000
+    },
+    {
+      "parameters": {},
+      "type": "n8n-nodes-mcp.mcpClientTool",
+      "typeVersion": 1,
+      "position": [
+        64,
+        96
+      ],
+      "id": "4c4cef62-f658-4ed4-9a4a-2b1ca38ebd92",
+      "name": "List Tools MCP Client",
+      "credentials": {
+        "mcpClientApi": {
+          "id": "I6sVO6cfdt0ob7q1",
+          "name": "Github Client MCP"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "operation": "executeTool",
+        "toolName": "={{ /*n8n-auto-generated-fromAI-override*/ $fromAI('tool', 'selected tool to execute') }}",
+        "toolParameters": "={{ /*n8n-auto-generated-fromAI-override*/ $fromAI('Tool_Parameters', ``, 'json') }}"
+      },
+      "type": "n8n-nodes-mcp.mcpClientTool",
+      "typeVersion": 1,
+      "position": [
+        224,
+        96
+      ],
+      "id": "ea4af034-d176-41f5-ad3d-6a8f83a70fe5",
+      "name": "Execute tools MCP Client2",
+      "credentials": {
+        "mcpClientApi": {
+          "id": "I6sVO6cfdt0ob7q1",
+          "name": "Github Client MCP"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "sessionIdType": "customKey",
+        "sessionKey": "1"
+      },
+      "type": "@n8n/n8n-nodes-langchain.memoryBufferWindow",
+      "typeVersion": 1.4,
+      "position": [
+        -112,
+        96
+      ],
+      "id": "81cd3961-9b27-41d8-94b6-a10e5e106bef",
+      "name": "Simple Memory"
+    },
+    {
+      "parameters": {
+        "operation": "sendAndWait",
+        "message": "={{ $json.output }}",
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.chat",
+      "typeVersion": 1.3,
+      "position": [
+        288,
+        -128
+      ],
+      "id": "8ee1133b-676d-4ae6-8002-ea2553b30611",
+      "name": "Chat1",
+      "webhookId": "5121e39a-fd58-4fb4-9124-7bce251db58d"
+    }
+  ],
+  "connections": {
+    "Google Gemini Chat Model": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "When chat message received": {
+      "main": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "AI Agent": {
+      "main": [
+        [
+          {
+            "node": "Chat1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "List Tools MCP Client": {
+      "ai_tool": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Execute tools MCP Client2": {
+      "ai_tool": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Simple Memory": {
+      "ai_memory": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "ai_memory",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Chat1": {
+      "main": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "pinData": {},
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "54c44cb1cb0fd024db0059a7ca6136f763be5898a5fb2643d7ec724e9b58a7f9"
+  }
+}
